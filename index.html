@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>廃校探索 ―誰もいないはずの学校―</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@300;400;500;700&display=swap');
+
+:root{
+  --void:#1c1c22;
+  --dusk:#26262e;
+  --ash:#a8a8b2;
+  --paper:#e8e2d0;
+  --torch:#c9a15c;
+  --torch-dim:#7a5f34;
+  --dread:#5c2e2a;
+  --dread-glow:#8a3f38;
+  --moss:#3d453a;
+}
+
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+
+html,body{
+  margin:0; padding:0; height:100%;
+  background:var(--void);
+  font-family:'Zen Kaku Gothic New', sans-serif;
+  color:var(--ash);
+  overflow:hidden;
+}
+
+#app{
+  position:relative;
+  width:100%;
+  height:100vh;
+  max-width:520px;
+  margin:0 auto;
+  background:
+    radial-gradient(ellipse 120% 80% at 50% 100%, rgba(30,26,20,0.5), transparent 60%),
+    var(--void);
+  overflow:hidden;
+}
+
+/* flashlight vignette that follows touch/mouse - widened & softened for readability */
+#beam{
+  position:absolute; inset:0;
+  pointer-events:none;
+  z-index:50;
+  background: radial-gradient(circle 380px at var(--bx,50%) var(--by,40%),
+    transparent 0%, transparent 45%, rgba(10,8,10,0.2) 75%, rgba(10,8,10,0.45) 100%);
+  transition: background-position 0.05s linear;
+}
+
+.scene{
+  position:absolute; inset:0;
+  display:none;
+  animation: fadeIn 1.1s ease;
+}
+.scene.active{display:block;}
+
+.scene-art{
+  position:absolute; inset:0;
+  z-index:0;
+  opacity:0.92;
+  filter:brightness(1.35) contrast(1.05) saturate(0.85);
+  pointer-events:none;
+}
+.scene-art img, .scene-art svg{
+  width:100%; height:100%;
+  object-fit:cover;
+  object-position:center 35%;
+  display:block;
+}
+
+.scrim{
+  position:absolute; inset:0;
+  z-index:1;
+  background:linear-gradient(180deg, rgba(12,10,12,0.05) 0%, rgba(12,10,12,0.15) 40%, rgba(12,10,12,0.75) 100%);
+  pointer-events:none;
+}
+
+.scene-content{
+  position:relative;
+  z-index:2;
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  padding:28px 22px 22px;
+}
+
+@keyframes fadeIn{
+  from{opacity:0; filter:brightness(0.3);}
+  to{opacity:1; filter:brightness(1);}
+}
+
+.eyebrow{
+  font-size:11px;
+  letter-spacing:0.35em;
+  color:var(--torch-dim);
+  font-weight:500;
+  margin-bottom:6px;
+}
+
+h1,h2{
+  font-family:'Shippori Mincho', serif;
+  color:var(--paper);
+  font-weight:700;
+  margin:0 0 14px;
+  letter-spacing:0.04em;
+  line-height:1.5;
+}
+h1{font-size:22px;}
+h2{font-size:19px;}
+
+.atmosphere{
+  font-family:'Shippori Mincho', serif;
+  font-size:15px;
+  line-height:2;
+  color:var(--ash);
+  margin-bottom:22px;
+  white-space:pre-line;
+}
+
+.spacer{flex:1;}
+
+.btn-row{display:flex; flex-direction:column; gap:12px; margin-top:auto;}
+
+button{
+  font-family:'Zen Kaku Gothic New', sans-serif;
+  background:transparent;
+  border:1px solid var(--torch-dim);
+  color:var(--paper);
+  padding:16px 18px;
+  font-size:15px;
+  letter-spacing:0.05em;
+  text-align:left;
+  cursor:pointer;
+  position:relative;
+  transition: border-color 0.3s, background 0.3s;
+}
+button:hover, button:focus-visible{
+  border-color:var(--torch);
+  background:rgba(201,161,92,0.06);
+  outline:none;
+}
+button:active{transform:scale(0.98);}
+button::after{
+  content:'→';
+  position:absolute; right:18px; top:50%;
+  transform:translateY(-50%);
+  color:var(--torch-dim);
+}
+button.locked{
+  color:#4a4a50; border-color:#2a2a30; cursor:default;
+}
+button.locked::after{content:'🔒'; font-size:12px;}
+button.locked:hover{background:none; border-color:#2a2a30;}
+
+/* item pill list */
+.inventory{
+  display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px;
+}
+.item-pill{
+  font-size:11px; letter-spacing:0.1em;
+  border:1px solid var(--moss);
+  color:var(--ash);
+  padding:6px 10px;
+  font-family:'Zen Kaku Gothic New', sans-serif;
+}
+.item-pill.got{
+  border-color:var(--torch);
+  color:var(--paper);
+  box-shadow:0 0 10px rgba(201,161,92,0.35);
+}
+
+.progress-note{
+  font-size:12px; color:var(--torch-dim); letter-spacing:0.1em; margin-top:16px;
+}
+
+/* quiz note styling */
+.note-paper{
+  background:linear-gradient(180deg, rgba(232,226,208,0.08), rgba(232,226,208,0.02));
+  border-left:2px solid var(--dread);
+  padding:18px 16px;
+  margin-bottom:20px;
+  font-family:'Shippori Mincho', serif;
+  font-size:15px;
+  line-height:1.9;
+  color:var(--paper);
+}
+.subject-tag{
+  display:inline-block;
+  font-size:10px;
+  letter-spacing:0.2em;
+  color:var(--torch);
+  border:1px solid var(--torch-dim);
+  padding:3px 8px;
+  margin-bottom:10px;
+}
+
+.choice{
+  border:1px solid var(--moss);
+  color:var(--paper);
+}
+
+.feedback{
+  font-family:'Shippori Mincho', serif;
+  font-size:14px;
+  color:var(--dread-glow);
+  margin-top:14px;
+  min-height:20px;
+  letter-spacing:0.02em;
+}
+.feedback.ok{color:var(--torch);}
+
+/* skill dashboard */
+.skill-grid{
+  display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:24px;
+}
+.skill-box{
+  border:1px solid var(--torch-dim);
+  padding:14px 10px;
+  text-align:center;
+}
+.skill-label{font-size:11px; color:var(--ash); letter-spacing:0.1em; margin-bottom:6px;}
+.skill-lv{font-family:'Shippori Mincho', serif; font-size:24px; color:var(--paper);}
+
+.dread-msg{
+  font-family:'Shippori Mincho', serif;
+  font-size:13px;
+  color:var(--dread-glow);
+  letter-spacing:0.05em;
+  margin-top:auto;
+  padding-top:20px;
+  opacity:0;
+  animation: creepIn 2s ease 1.5s forwards;
+}
+@keyframes creepIn{ to{opacity:0.85;} }
+
+.shake{ animation: shake 0.4s; }
+@keyframes shake{
+  0%,100%{transform:translateX(0);}
+  20%{transform:translateX(-6px);}
+  40%{transform:translateX(5px);}
+  60%{transform:translateX(-4px);}
+  80%{transform:translateX(3px);}
+}
+
+.flicker{ animation: flicker 0.6s steps(2, end) 3; }
+@keyframes flicker{
+  0%,100%{filter:brightness(1);}
+  50%{filter:brightness(0.15);}
+}
+
+#restart{
+  position:absolute; top:14px; right:14px; z-index:60;
+  border:none; background:none; color:#3a3a40; font-size:11px;
+  letter-spacing:0.1em; padding:8px; cursor:pointer;
+}
+#restart::after{content:'';}
+#restart:hover{color:var(--ash);}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="beam"></div>
+  <button id="restart" onclick="if(confirm('最初からやり直す？記録は消えます')) restartGame()">はじめから</button>
+  <div id="scenes"></div>
+</div>
+
+<script>
+/* ---------------- ゲームデータ ---------------- */
+
+const ART = {
+  stage1: `<img src="img/hallway.jpg" alt="廃校の廊下">`,
+  stage2: `<img src="img/science-room.jpg" alt="理科室">`,
+  stage3: `<img src="img/nurse-office.jpg" alt="保健室">`
+};
+
+const STAGES = [
+  {
+    id:'stage1',
+    title:'廃校の廊下',
+    entrance:{
+      eyebrow:'STAGE 1',
+      title:'誰もいないはずの学校',
+      text:'放課後、誰もいないはずの旧校舎。\n昇降口の扉は、なぜか少しだけ開いていた。\n\n懐中電灯の光だけを頼りに、廊下を進む。',
+      enterLabel:'懐中電灯をつけて、中に入る'
+    },
+    room:{
+      title:'廊下',
+      text:'長い廊下。机が数脚、倒れたまま放置されている。\n壁には誰かの落書き。\n遠くで、カタン、と何かが動く音がした。',
+      spots:[
+        {id:'desk', label:'倒れた机を調べる', subject:'国語・読解', icon:'📄'},
+        {id:'wall', label:'壁の落書きを見る', subject:'英語', icon:'✏️'},
+        {id:'panel', label:'扉のパネルを調べる', subject:'算数・計算', icon:'🔢'}
+      ]
+    },
+    items:{
+      desk:{
+        note:'「足音がついてくる。\nでも、振り返ってはいけない。\nもし見てしまったら――」',
+        question:'このメモを書いた人は、どんな状況だったと思う？',
+        choices:['追われている','散歩をしている','誰かを探している'],
+        answer:0,
+        wrongEffect:'shake',
+        wrongMsg:'……コツ、コツ、と足音が近づいた気がした。'
+      },
+      wall:{
+        note:'壁に、白いチョークでこう書かれている。\n\n“ Don\u2019t stay here. ”',
+        question:'“ stay here ” はどういう意味？',
+        choices:['ここにいる','ここから出る','ここを直す'],
+        answer:0,
+        wrongEffect:'flicker',
+        wrongMsg:'豆電球が一瞬、消えた。'
+      },
+      panel:{
+        note:'扉のパネルにヒントが貼られている。\n\n「倒れている机の数 × 4 − 3」\n（机は3つ倒れている）',
+        question:'3 × 4 − 3 の答えは？',
+        choices:['9','7','11'],
+        answer:0,
+        wrongEffect:'shake',
+        wrongMsg:'扉の奥で、何かが軋む音がした。'
+      }
+    },
+    gate:{
+      text:'すべてを確かめ終えた。\n扉の向こうから、冷たい空気が流れてくる。'
+    }
+  },
+  {
+    id:'stage2',
+    title:'理科室',
+    entrance:{
+      eyebrow:'STAGE 2',
+      title:'理科室',
+      text:'廊下の先、理科室の扉が少し開いている。\n中から、かすかに薬品の匂いがした。',
+      enterLabel:'理科室に入る'
+    },
+    room:{
+      title:'理科室',
+      text:'割れたビーカー。棚に並ぶ薬品瓶。\n窓際に立つ人体模型が、こちらを向いている気がする。\n気のせいだ、きっと。',
+      spots:[
+        {id:'desk', label:'机の上の紙を見る', subject:'国語・読解', icon:'📄'},
+        {id:'shelf', label:'棚の薬品ラベルを読む', subject:'英語', icon:'🧪'},
+        {id:'model', label:'人体模型の足元を見る', subject:'算数・計算', icon:'🔢'}
+      ]
+    },
+    items:{
+      desk:{
+        note:'「薬品の匂いが強くなっている。\n誰かが、最近までここにいたようだ。」',
+        question:'書いた人は、どう感じていたと思う？',
+        choices:['不安','喜び','無関心'],
+        answer:0,
+        wrongEffect:'shake',
+        wrongMsg:'机が、かたん、と小さく揺れた。'
+      },
+      shelf:{
+        note:'棚の瓶に、英語のラベルが貼られている。\n\n“ Do not open. Dangerous. ”',
+        question:'“ Dangerous ” の意味は？',
+        choices:['危険','美しい','軽い'],
+        answer:0,
+        wrongEffect:'flicker',
+        wrongMsg:'蛍光灯が、チカ、チカ、と点滅した。'
+      },
+      model:{
+        note:'人体模型の足元にメモが落ちている。\n\n「棚に並ぶ瓶の数 × 2」\n（瓶は3本ある）',
+        question:'3 × 2 の答えは？',
+        choices:['6','8','5'],
+        answer:0,
+        wrongEffect:'shake',
+        wrongMsg:'人体模型が、さっきより少し、角度を変えていた。'
+      }
+    },
+    gate:{
+      text:'必要なものは、すべて揃った。\n扉の外へ――。'
+    }
+  },
+  {
+    id:'stage3',
+    title:'保健室',
+    entrance:{
+      eyebrow:'STAGE 3',
+      title:'保健室',
+      text:'保健室の扉が、半分だけ開いている。\nカーテンが、風もないのに揺れていた。',
+      enterLabel:'保健室に入る'
+    },
+    room:{
+      title:'保健室',
+      text:'ベッドが並んでいる。誰かが最近まで、ここに寝ていたようだ。\n机の上には紙が散らばり、カーテンの向こうに何かの気配がする。',
+      spots:[
+        {id:'bed', label:'ベッドを調べる', subject:'国語・読解', icon:'📄'},
+        {id:'desk', label:'机のメモを読む', subject:'英語', icon:'✏️'},
+        {id:'curtain', label:'カーテンの裏を見る', subject:'算数・計算', icon:'🔢'}
+      ]
+    },
+    items:{
+      bed:{
+        note:'ベッドの上に、紙切れが落ちている。\n\n「ここで寝ていた“誰か”は、急いで逃げたようだ。\nシーツが乱れている。」',
+        question:'書いた人は、何を感じたと思う？',
+        choices:['不安','喜び','退屈'],
+        answer:0,
+        wrongEffect:'shake',
+        wrongMsg:'ベッドが、ギシ、と勝手に軋んだ。'
+      },
+      desk:{
+        note:'机の上に、英語のメモが置かれている。\n\n“ Don\u2019t touch the curtain. ”',
+        question:'“ Don\u2019t touch ” の意味は？',
+        choices:['触るな','見つけろ','捨てろ'],
+        answer:0,
+        wrongEffect:'flicker',
+        wrongMsg:'机の引き出しが、ひとりでに少し開いた。'
+      },
+      curtain:{
+        note:'カーテンの裏に、紙切れが貼られている。\n\n「並んでいるベッドの数 × 2」\n（ベッドは3台ある）',
+        question:'3 × 2 の答えは？',
+        choices:['6','9','4'],
+        answer:0,
+        wrongEffect:'shake',
+        wrongMsg:'カーテンが、誰も触っていないのに揺れた。'
+      }
+    },
+    gate:{
+      text:'紙切れは、すべて集まった。\n扉が、ひとりでにゆっくりと閉まりかける。\nその隙間から、外へ――。'
+    }
+  }
+];
+
+/* ---------------- 状態管理 ---------------- */
+
+const STORAGE_KEY = 'haikyo_gakushu_save_v1';
+
+let state = loadState() || {
+  stageIndex:0,
+  collected:{},   // { stage1: ['desk','wall'] }
+  skills:{ read:0, calc:0, eng:0 }
+};
+
+function saveState(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){ return null; }
+}
+function restartGame(){
+  state = { stageIndex:0, collected:{}, skills:{read:0,calc:0,eng:0} };
+  saveState();
+  render('title');
+}
+
+function subjectSkillKey(subject){
+  if(subject.includes('国語')) return 'read';
+  if(subject.includes('算数')) return 'calc';
+  if(subject.includes('英語')) return 'eng';
+  return 'read';
+}
+function skillLabel(key){
+  return {read:'読解',calc:'計算',eng:'英語'}[key];
+}
+
+/* ---------------- 描画 ---------------- */
+
+const scenesEl = document.getElementById('scenes');
+const appEl = document.getElementById('app');
+
+function setBeam(x,y){
+  appEl.style.setProperty('--bx', x+'%');
+  appEl.style.setProperty('--by', y+'%');
+}
+appEl.addEventListener('pointermove', e=>{
+  const r = appEl.getBoundingClientRect();
+  setBeam(((e.clientX-r.left)/r.width*100).toFixed(1), ((e.clientY-r.top)/r.height*100).toFixed(1));
+});
+setBeam(50,35);
+
+function scene(html, art){
+  scenesEl.innerHTML = `<div class="scene active">
+    <div class="scene-art">${art || ''}</div>
+    <div class="scrim"></div>
+    <div class="scene-content">${html}</div>
+  </div>`;
+}
+
+function render(view, payload){
+  if(view==='title'){ return renderTitle(); }
+  if(view==='entrance'){ return renderEntrance(payload); }
+  if(view==='room'){ return renderRoom(payload); }
+  if(view==='quiz'){ return renderQuiz(payload); }
+  if(view==='gate'){ return renderGate(payload); }
+  if(view==='clear'){ return renderStageClear(payload); }
+  if(view==='ending'){ return renderEnding(); }
+}
+
+function renderTitle(){
+  scene(`
+    <div class="eyebrow">HORROR × STUDY</div>
+    <h1>廃校探索<br>― 誰もいないはずの学校 ―</h1>
+    <div class="atmosphere">懐中電灯の光だけを頼りに、
+廃校を探索し、落ちている紙切れを集める。
+
+追いかけてくるものはいない。
+謎解きも、難しいものはない。
+ただ、静かに――怖い。</div>
+    <div class="spacer"></div>
+    <div class="btn-row">
+      <button onclick="render('entrance', {stageIndex: ${state.stageIndex}})">${state.stageIndex>0 || Object.keys(state.collected).length ? '続きから始める' : '探索を始める'}</button>
+    </div>
+  `);
+}
+
+function renderEntrance(p){
+  const st = STAGES[p.stageIndex];
+  scene(`
+    <div class="eyebrow">${st.entrance.eyebrow}</div>
+    <h1>${st.entrance.title}</h1>
+    <div class="atmosphere">${st.entrance.text}</div>
+    <div class="spacer"></div>
+    <div class="btn-row">
+      <button onclick="render('room', {stageIndex:${p.stageIndex}})">${st.entrance.enterLabel}</button>
+    </div>
+  `, ART[st.id]);
+}
+
+function renderRoom(p){
+  const st = STAGES[p.stageIndex];
+  const got = state.collected[st.id] || [];
+  const spotsHtml = st.room.spots.map(sp=>{
+    const done = got.includes(sp.id);
+    return `<button class="${done?'locked':''}" ${done?'':`onclick="render('quiz',{stageIndex:${p.stageIndex}, spotId:'${sp.id}'})"`}>
+      ${sp.icon} ${sp.label}${done? '　― 確認済み':''}
+    </button>`;
+  }).join('');
+
+  const allDone = got.length === st.room.spots.length;
+
+  scene(`
+    <div class="eyebrow">${st.title}</div>
+    <h2>${st.room.title}</h2>
+    <div class="atmosphere">${st.room.text}</div>
+    <div class="inventory">
+      ${st.room.spots.map(sp=>`<span class="item-pill ${got.includes(sp.id)?'got':''}">${sp.icon} ${sp.subject}</span>`).join('')}
+    </div>
+    <div class="btn-row">
+      ${spotsHtml}
+      ${allDone ? `<button onclick="render('gate',{stageIndex:${p.stageIndex}})">先へ進む</button>` : ''}
+    </div>
+    <div class="progress-note">紙切れ ${got.length} / ${st.room.spots.length}</div>
+  `, ART[st.id]);
+}
+
+function renderQuiz(p){
+  const st = STAGES[p.stageIndex];
+  const item = st.items[p.spotId];
+  const choicesHtml = item.choices.map((c,i)=>
+    `<button class="choice" onclick="answerQuiz(${p.stageIndex}, '${p.spotId}', ${i})">${c}</button>`
+  ).join('');
+
+  scene(`
+    <div class="eyebrow">${st.title}</div>
+    <div class="note-paper">
+      <div class="subject-tag">${st.room.spots.find(s=>s.id===p.spotId).subject}</div>
+      ${item.note.replace(/\n/g,'<br>')}
+    </div>
+    <div class="atmosphere" style="margin-bottom:14px; font-size:14px;">${item.question}</div>
+    <div class="btn-row">${choicesHtml}</div>
+    <div class="feedback" id="feedback"></div>
+  `);
+}
+
+function answerQuiz(stageIndex, spotId, choiceIndex){
+  const st = STAGES[stageIndex];
+  const item = st.items[spotId];
+  const fb = document.getElementById('feedback');
+
+  if(choiceIndex === item.answer){
+    fb.textContent = '……確かに、そう読める。';
+    fb.classList.add('ok');
+    const key = subjectSkillKey(st.room.spots.find(s=>s.id===spotId).subject);
+    state.skills[key] += 1;
+    state.collected[st.id] = state.collected[st.id] || [];
+    if(!state.collected[st.id].includes(spotId)) state.collected[st.id].push(spotId);
+    saveState();
+    setTimeout(()=> render('room', {stageIndex}), 900);
+  } else {
+    fb.textContent = item.wrongMsg;
+    appEl.classList.add(item.wrongEffect);
+    setTimeout(()=> appEl.classList.remove(item.wrongEffect), 700);
+  }
+}
+
+function renderGate(p){
+  const st = STAGES[p.stageIndex];
+  scene(`
+    <div class="eyebrow">${st.title}</div>
+    <div class="atmosphere">${st.gate.text}</div>
+    <div class="spacer"></div>
+    <div class="btn-row">
+      <button onclick="render('clear',{stageIndex:${p.stageIndex}})">扉を抜ける</button>
+    </div>
+  `);
+}
+
+function renderStageClear(p){
+  const st = STAGES[p.stageIndex];
+  const nextIndex = p.stageIndex + 1;
+  const isLast = nextIndex >= STAGES.length;
+
+  scene(`
+    <div class="eyebrow">STAGE CLEAR</div>
+    <h2>${st.title}　― 脱出成功 ―</h2>
+    <div class="skill-grid">
+      <div class="skill-box"><div class="skill-label">読解</div><div class="skill-lv">Lv ${state.skills.read}</div></div>
+      <div class="skill-box"><div class="skill-label">計算</div><div class="skill-lv">Lv ${state.skills.calc}</div></div>
+      <div class="skill-box"><div class="skill-label">英語</div><div class="skill-lv">Lv ${state.skills.eng}</div></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="btn-row">
+      ${isLast
+        ? `<button onclick="render('ending')">続きを見る</button>`
+        : `<button onclick="state.stageIndex=${nextIndex}; saveState(); render('entrance',{stageIndex:${nextIndex}})">次の部屋へ進む</button>`
+      }
+    </div>
+    <div class="dread-msg">でも……足跡が、ひとつ増えている気がする。</div>
+  `);
+}
+
+function renderEnding(){
+  scene(`
+    <div class="eyebrow">TO BE CONTINUED</div>
+    <h1>ここまでの記録</h1>
+    <div class="skill-grid">
+      <div class="skill-box"><div class="skill-label">読解</div><div class="skill-lv">Lv ${state.skills.read}</div></div>
+      <div class="skill-box"><div class="skill-label">計算</div><div class="skill-lv">Lv ${state.skills.calc}</div></div>
+      <div class="skill-box"><div class="skill-label">英語</div><div class="skill-lv">Lv ${state.skills.eng}</div></div>
+    </div>
+    <div class="atmosphere">3つの部屋を抜けた。
+だが、この学校はまだ広い。
+
+図書室、音楽室、体育館――
+まだ見ぬ部屋が、あなたを待っている。</div>
+    <div class="spacer"></div>
+    <div class="btn-row">
+      <button onclick="if(confirm('最初からやり直す？')) restartGame()">最初から遊び直す</button>
+    </div>
+  `);
+}
+
+/* ---------------- 起動 ---------------- */
+render('title');
+</script>
+
+</body>
+</html>
